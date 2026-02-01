@@ -21,17 +21,17 @@ describe("SignalVault", function () {
     [owner, provider, subscriber] = await ethers.getSigners();
 
     const MockZKVerify = await ethers.getContractFactory("MockZKVerify");
-    mockZKVerify = await MockZKVerify.deploy();
+    mockZKVerify = (await MockZKVerify.deploy()) as unknown as MockZKVerify;
 
     const SignalVault = await ethers.getContractFactory("SignalVault");
-    signalVault = await SignalVault.deploy(await mockZKVerify.getAddress());
+    signalVault = (await SignalVault.deploy(await mockZKVerify.getAddress())) as unknown as SignalVault;
   });
 
   describe("Commitment Creation", function () {
     it("Should create a commitment", async function () {
       const timestamp = await time.latest();
       const settlementTime = timestamp + MIN_LOCK_PERIOD + 60;
-      
+
       const commitmentHash = ethers.solidityPackedKeccak256(
         ["bytes32", "bytes32"],
         [SIGNAL, SALT]
@@ -47,7 +47,7 @@ describe("SignalVault", function () {
 
     it("Should reject invalid ZK proof", async function () {
       await mockZKVerify.setShouldVerify(false);
-      
+
       const timestamp = await time.latest();
       const settlementTime = timestamp + MIN_LOCK_PERIOD + 60;
       const commitmentHash = ethers.id("hash");
@@ -67,8 +67,8 @@ describe("SignalVault", function () {
 
     beforeEach(async function () {
       const timestamp = await time.latest();
-      settlementTime = timestamp + MIN_LOCK_PERIOD + 60; 
-      
+      settlementTime = timestamp + MIN_LOCK_PERIOD + 60;
+
       const commitmentHash = ethers.solidityPackedKeccak256(
         ["bytes32", "bytes32"],
         [SIGNAL, SALT]
@@ -80,7 +80,7 @@ describe("SignalVault", function () {
         MOCK_PROOF,
         MOCK_INPUTS
       );
-      
+
       const receipt = await tx.wait();
       // Parse event to get ID
       const event = (receipt?.logs[0] as any);
@@ -96,32 +96,32 @@ describe("SignalVault", function () {
     });
 
     it("Should not allow early reveal", async function () {
-        await expect(signalVault.connect(provider).revealCommitment(
-            commitmentId, 
-            SIGNAL, 
-            SALT
-        )).to.be.revertedWith("Too early");
+      await expect(signalVault.connect(provider).revealCommitment(
+        commitmentId,
+        SIGNAL,
+        SALT
+      )).to.be.revertedWith("Too early");
     });
 
     it("Should reveal after valid time", async function () {
-        await time.increaseTo(settlementTime + 1);
+      await time.increaseTo(settlementTime + 1);
 
-        await expect(signalVault.connect(provider).revealCommitment(
-            commitmentId,
-            SIGNAL,
-            SALT
-        )).to.emit(signalVault, "CommitmentRevealed");
+      await expect(signalVault.connect(provider).revealCommitment(
+        commitmentId,
+        SIGNAL,
+        SALT
+      )).to.emit(signalVault, "CommitmentRevealed");
     });
 
     it("Should fail with wrong salt", async function () {
-        await time.increaseTo(settlementTime + 1);
-        const WRONG_SALT = ethers.id("wrong");
+      await time.increaseTo(settlementTime + 1);
+      const WRONG_SALT = ethers.id("wrong");
 
-        await expect(signalVault.connect(provider).revealCommitment(
-            commitmentId,
-            SIGNAL,
-            WRONG_SALT
-        )).to.be.revertedWith("Invalid reveal");
+      await expect(signalVault.connect(provider).revealCommitment(
+        commitmentId,
+        SIGNAL,
+        WRONG_SALT
+      )).to.be.revertedWith("Invalid reveal");
     });
   });
 });
